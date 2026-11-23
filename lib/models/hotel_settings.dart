@@ -19,7 +19,14 @@ class HotelSettings {
 
   static const defaults = HotelSettings(
     name: 'Hotel Rajat',
-    rooms: ['101', '102', '103', '104', '105', '201', '202', '203', '204', '205'],
+    rooms: [
+      // Ground floor
+      '111', '112', '114', '115',
+      // First floor
+      '211', '212', '214', '215', '216', '217', '218', '219', '220',
+      // Second floor
+      '311', '312', '314', '315', '316', '317', '318', '319', '320',
+    ],
     checkInTime: TimeOfDay(hour: 11, minute: 0),
     checkoutTime: TimeOfDay(hour: 10, minute: 0),
   );
@@ -43,11 +50,11 @@ class HotelSettings {
       name: name.isEmpty ? defaults.name : name,
       rooms: rooms.isEmpty ? defaults.rooms : rooms,
       checkInTime: TimeOfDay(
-        hour: (j['checkInHour'] as num?)?.toInt() ?? 12,
+        hour: (j['checkInHour'] as num?)?.toInt() ?? 11,
         minute: (j['checkInMinute'] as num?)?.toInt() ?? 0,
       ),
       checkoutTime: TimeOfDay(
-        hour: (j['checkoutHour'] as num?)?.toInt() ?? 11,
+        hour: (j['checkoutHour'] as num?)?.toInt() ?? 10,
         minute: (j['checkoutMinute'] as num?)?.toInt() ?? 0,
       ),
     );

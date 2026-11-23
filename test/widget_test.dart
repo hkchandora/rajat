@@ -28,7 +28,7 @@ void main() {
     // Verify home screen is shown
     expect(find.text('Hotel Rajat'), findsOneWidget);
     expect(find.text('Rooms right now'), findsOneWidget);
-    expect(find.text('101'), findsOneWidget);
+    expect(find.text('111'), findsOneWidget);
 
     // Dispose the tree so the one-minute refresh timer is cancelled.
     await tester.pumpWidget(const SizedBox());

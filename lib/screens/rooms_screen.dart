@@ -130,7 +130,12 @@ class RoomsScreen extends StatelessWidget {
         const SizedBox(height: 14),
         for (final f in floorKeys) ...[
           Text(
-            f == '0' ? 'Ground floor' : 'Floor $f',
+            switch (f) {
+              '0' || '1' => 'Ground floor',
+              '2' => 'First floor',
+              '3' => 'Second floor',
+              _ => 'Floor $f',
+            },
             style: TextStyle(color: c.muted, fontWeight: FontWeight.w600, fontSize: 14),
           ),
           const SizedBox(height: 10),
