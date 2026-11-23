@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hotel_rajat/data/app_store.dart';
 import 'package:hotel_rajat/main.dart';
@@ -12,7 +11,6 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    SharedPreferences.setMockInitialValues({});
     final store = AppStore();
     await store.load();
 

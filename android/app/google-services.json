@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "509445419470",
+    "project_id": "hotel-rajat-6d726",
+    "storage_bucket": "hotel-rajat-6d726.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:509445419470:android:80870d6c077330a29dfb9f",
+        "android_client_info": {
+          "package_name": "com.example.hotel_rajat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVO7ucLIXuktB46fUv6Vl1-SFUbK7JsJA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

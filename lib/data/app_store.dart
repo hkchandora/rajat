@@ -1,51 +1,93 @@
-import 'dart:convert';
+import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/booking.dart';
 import '../models/hotel_settings.dart';
 
-/// Holds all bookings and settings and saves them on the device.
-///
-/// Every screen goes through this class, so to sync between phone and
-/// computer later you only need to change load() and the save methods
-/// (for example to Firebase Firestore). The screens stay the same.
+/// Holds all bookings and settings directly using Firebase Cloud Firestore.
 class AppStore extends ChangeNotifier {
-  static const _kBookings = 'hotel_rajat.bookings';
-  static const _kSettings = 'hotel_rajat.settings';
+  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
 
-  SharedPreferences? _prefs;
   final List<Booking> _bookings = [];
   HotelSettings _settings = HotelSettings.defaults;
+  StreamSubscription? _bookingsSubscription;
+  StreamSubscription? _settingsSubscription;
 
   List<Booking> get bookings => List.unmodifiable(_bookings);
   HotelSettings get settings => _settings;
 
-  Future<void> load() async {
-    _prefs = await SharedPreferences.getInstance();
+  @override
+  void dispose() {
+    _bookingsSubscription?.cancel();
+    _settingsSubscription?.cancel();
+    super.dispose();
+  }
 
-    final rawBookings = _prefs!.getString(_kBookings);
-    if (rawBookings != null) {
-      try {
-        final list = jsonDecode(rawBookings) as List;
+  Future<void> load() async {
+    try {
+      // Listen to real-time updates for bookings collection from Firebase
+      _bookingsSubscription?.cancel();
+      _bookingsSubscription =
+          _firestore.collection('bookings').snapshots().listen(
+        (snapshot) {
+          _bookings
+            ..clear()
+            ..addAll(
+              snapshot.docs.map(
+                (doc) => Booking.fromJson(Map<String, dynamic>.from(doc.data())),
+              ),
+            );
+          notifyListeners();
+        },
+        onError: (e) {
+          debugPrint('Error listening to bookings: $e');
+        },
+      );
+
+      // Listen to real-time updates for hotel settings from Firebase
+      _settingsSubscription?.cancel();
+      _settingsSubscription = _firestore
+          .collection('settings')
+          .doc('hotel')
+          .snapshots()
+          .listen(
+        (doc) {
+          if (doc.exists && doc.data() != null) {
+            _settings = HotelSettings.fromJson(
+              Map<String, dynamic>.from(doc.data()!),
+            );
+            notifyListeners();
+          }
+        },
+        onError: (e) {
+          debugPrint('Error listening to settings: $e');
+        },
+      );
+
+      // Initial fetch to populate data before UI initialization completes
+      final bookingsSnapshot = await _firestore.collection('bookings').get();
+      if (bookingsSnapshot.docs.isNotEmpty) {
         _bookings
           ..clear()
-          ..addAll(list.map(
-            (e) => Booking.fromJson(Map<String, dynamic>.from(e as Map)),
-          ));
-      } catch (_) {
-        // Unreadable data: start with an empty list rather than crash.
+          ..addAll(
+            bookingsSnapshot.docs.map(
+              (doc) => Booking.fromJson(Map<String, dynamic>.from(doc.data())),
+            ),
+          );
       }
-    }
 
-    final rawSettings = _prefs!.getString(_kSettings);
-    if (rawSettings != null) {
-      try {
+      final settingsDoc =
+          await _firestore.collection('settings').doc('hotel').get();
+      if (settingsDoc.exists && settingsDoc.data() != null) {
         _settings = HotelSettings.fromJson(
-          Map<String, dynamic>.from(jsonDecode(rawSettings) as Map),
+          Map<String, dynamic>.from(settingsDoc.data()!),
         );
-      } catch (_) {}
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading Firebase data: $e');
     }
   }
 
@@ -64,19 +106,40 @@ class AppStore extends ChangeNotifier {
       _bookings.add(booking);
     }
     notifyListeners();
-    await _persistBookings();
+
+    try {
+      await _firestore
+          .collection('bookings')
+          .doc(booking.id)
+          .set(booking.toJson());
+    } catch (e) {
+      debugPrint('Error saving booking to Firebase: $e');
+    }
   }
 
   Future<void> deleteBooking(String id) async {
     _bookings.removeWhere((b) => b.id == id);
     notifyListeners();
-    await _persistBookings();
+
+    try {
+      await _firestore.collection('bookings').doc(id).delete();
+    } catch (e) {
+      debugPrint('Error deleting booking from Firebase: $e');
+    }
   }
 
   Future<void> saveSettings(HotelSettings settings) async {
     _settings = settings;
     notifyListeners();
-    await _prefs?.setString(_kSettings, jsonEncode(settings.toJson()));
+
+    try {
+      await _firestore
+          .collection('settings')
+          .doc('hotel')
+          .set(settings.toJson());
+    } catch (e) {
+      debugPrint('Error saving settings to Firebase: $e');
+    }
   }
 
   /// Other active bookings for the same room whose times overlap.
@@ -89,13 +152,6 @@ class AppStore extends ChangeNotifier {
             b.statusAt(now) != BookingStatus.completed &&
             b.overlaps(candidate))
         .toList();
-  }
-
-  Future<void> _persistBookings() async {
-    await _prefs?.setString(
-      _kBookings,
-      jsonEncode(_bookings.map((b) => b.toJson()).toList()),
-    );
   }
 }
 
