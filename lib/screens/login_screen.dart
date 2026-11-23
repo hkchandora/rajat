@@ -56,21 +56,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: AppSizes.logoSizeDesktop,
-                          height: AppSizes.logoSizeDesktop,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.darkHeader,
-                            borderRadius: BorderRadius.circular(AppSizes.r10),
-                          ),
-                          child: const Text(
-                            'R',
-                            style: TextStyle(
-                              color: AppColors.primaryTeal,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppSizes.r10),
+                          child: Image.asset(
+                            'assets/logo.png',
+                            width: AppSizes.logoSizeDesktop,
+                            height: AppSizes.logoSizeDesktop,
+                            fit: BoxFit.cover,
                           ),
                         ),
                         gapW12,
@@ -164,21 +156,13 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 children: [
                   // Header logo
-                  Container(
-                    width: AppSizes.logoSizeMobile,
-                    height: AppSizes.logoSizeMobile,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryTeal,
-                      borderRadius: BorderRadius.circular(AppSizes.r20),
-                    ),
-                    child: const Text(
-                      'R',
-                      style: TextStyle(
-                        color: AppColors.darkBackground,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppSizes.r20),
+                    child: Image.asset(
+                      'assets/logo.png',
+                      width: AppSizes.logoSizeMobile,
+                      height: AppSizes.logoSizeMobile,
+                      fit: BoxFit.cover,
                     ),
                   ),
                   gapH16,
