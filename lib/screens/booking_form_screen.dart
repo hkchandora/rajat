@@ -110,8 +110,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       final now = nowToMinute();
       _room = widget.presetRoom;
       _bookingDate = DateTime(now.year, now.month, now.day);
-      _checkIn = now;
-      _checkOut = _defaultCheckoutAfter(now);
+      _checkIn = _defaultCheckinFor(now);
+      _checkOut = _defaultCheckoutAfter(_checkIn);
       _people.text = '1';
       _guests.add(TextEditingController());
     }
@@ -123,6 +123,11 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  DateTime _defaultCheckinFor(DateTime date) {
+    final t = _settings.checkInTime;
+    return DateTime(date.year, date.month, date.day, t.hour, t.minute);
   }
 
   DateTime _defaultCheckoutAfter(DateTime checkIn) {

@@ -16,6 +16,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _name = TextEditingController();
   final _rooms = TextEditingController();
+  TimeOfDay _checkin = HotelSettings.defaults.checkInTime;
   TimeOfDay _checkout = HotelSettings.defaults.checkoutTime;
   String? _roomsError;
   bool _ready = false;
@@ -27,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = StoreScope.read(context).settings;
     _name.text = s.name;
     _rooms.text = s.rooms.join(', ');
+    _checkin = s.checkInTime;
     _checkout = s.checkoutTime;
     _ready = true;
   }
@@ -36,6 +38,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _name.dispose();
     _rooms.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCheckin() async {
+    final t = await showTimePicker(context: context, initialTime: _checkin);
+    if (t != null && mounted) setState(() => _checkin = t);
   }
 
   Future<void> _pickCheckout() async {
@@ -61,6 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await StoreScope.read(context).saveSettings(HotelSettings(
       name: name.isEmpty ? HotelSettings.defaults.name : name,
       rooms: rooms,
+      checkInTime: _checkin,
       checkoutTime: _checkout,
     ));
     showToast(messenger, 'Settings saved');
@@ -109,6 +117,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 14),
         section(
+          'Default check-in time',
+          'Used to fill the check-in time on new bookings.',
+          OutlinedButton.icon(
+            onPressed: _pickCheckin,
+            icon: const Icon(Icons.schedule),
+            label: Text(_checkin.format(context)),
+          ),
+        ),
+        const SizedBox(height: 14),
+        section(
           'Default check-out time',
           'Used to fill the check-out time on new bookings.',
           OutlinedButton.icon(
@@ -119,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          'Bookings are saved on this device.',
+          'Bookings are saved in Cloud Firestore.',
           style: hint,
         ),
         const SizedBox(height: 18),
