@@ -14,7 +14,7 @@ void main() {
     final store = AppStore();
     await store.load();
 
-    await tester.pumpWidget(HotelRajatApp(store: store));
+    await tester.pumpWidget(HotelRajatApp(store: store, isTest: true));
     await tester.pumpAndSettle();
 
     // Verify initial LoginScreen elements

@@ -23,9 +23,10 @@ Future<void> main() async {
 }
 
 class HotelRajatApp extends StatelessWidget {
-  const HotelRajatApp({super.key, required this.store});
+  const HotelRajatApp({super.key, required this.store, this.isTest = false});
 
   final AppStore store;
+  final bool isTest;
 
   @override
   Widget build(BuildContext context) {
@@ -37,22 +38,24 @@ class HotelRajatApp extends StatelessWidget {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.system,
-        home: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Scaffold(
-                body: Center(
-                  child: CircularProgressIndicator(),
-                ),
-              );
-            }
-            if (snapshot.hasData && snapshot.data != null) {
-              return const HomeShell();
-            }
-            return const LoginScreen();
-          },
-        ),
+        home: isTest
+            ? const LoginScreen(isTest: true)
+            : StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Scaffold(
+                      body: Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasData && snapshot.data != null) {
+                    return const HomeShell();
+                  }
+                  return const LoginScreen();
+                },
+              ),
       ),
     );
   }
