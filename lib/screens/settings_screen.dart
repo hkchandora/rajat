@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
@@ -144,10 +145,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         FilledButton(onPressed: _save, child: const Text('Save settings')),
         const SizedBox(height: 14),
         OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-            );
+          onPressed: () async {
+            try {
+              await FirebaseAuth.instance.signOut();
+            } catch (_) {}
+            if (context.mounted) {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            }
           },
           icon: const Icon(Icons.logout),
           label: const Text('Sign out'),

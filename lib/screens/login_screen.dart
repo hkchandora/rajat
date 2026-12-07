@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -13,22 +14,74 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _userIdController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _keepMeSignedIn = true;
+  bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
-    _userIdController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _signIn() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const HomeShell()),
-    );
+  Future<void> _signIn() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter both email and password.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const HomeShell()),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          if (e.code == 'user-not-found' ||
+              e.code == 'invalid-credential' ||
+              e.code == 'wrong-password') {
+            _errorMessage =
+                'Invalid user credentials. User does not exist or password is wrong.';
+          } else if (e.code == 'invalid-email') {
+            _errorMessage = 'Invalid email address format.';
+          } else if (e.code == 'user-disabled') {
+            _errorMessage = 'This user account has been disabled.';
+          } else {
+            _errorMessage = e.message ?? 'Invalid user.';
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Invalid user credentials.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -130,7 +183,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     vertical: AppSizes.p40,
                   ),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
+                    constraints:
+                        const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
                     child: _buildFormContent(),
                   ),
                 ),
@@ -152,7 +206,8 @@ class _LoginScreenState extends State<LoginScreen> {
               vertical: AppSizes.p32,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
+              constraints:
+                  const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
               child: Column(
                 children: [
                   // Header logo
@@ -209,18 +264,47 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         gapH8,
         const Text(
-          'Sign in with your user ID and password to manage bookings.',
+          'Sign in with your email and password to manage bookings.',
           style: TextStyle(
             color: AppColors.textMuted,
             fontSize: 14.5,
             height: 1.4,
           ),
         ),
-        gapH32,
+        gapH24,
 
-        // User ID Label
+        if (_errorMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF3B2220),
+              borderRadius: BorderRadius.circular(AppSizes.r10),
+              border: Border.all(color: const Color(0xFFEC7B6F)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline,
+                    color: Color(0xFFEC7B6F), size: 20),
+                gapW10,
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      color: Color(0xFFEC7B6F),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          gapH20,
+        ],
+
+        // Email Label
         const Text(
-          'User ID',
+          'Email Address',
           style: TextStyle(
             color: AppColors.textPrimaryLight,
             fontSize: 14,
@@ -229,11 +313,12 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         gapH8,
         TextField(
-          controller: _userIdController,
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
           style: const TextStyle(color: AppColors.textPrimaryLight),
           decoration: _inputDecoration(
-            hintText: 'Enter your user ID',
-            prefixIcon: Icons.person_outline,
+            hintText: 'Enter your email address',
+            prefixIcon: Icons.email_outlined,
           ),
         ),
         gapH20,
@@ -253,6 +338,7 @@ class _LoginScreenState extends State<LoginScreen> {
           obscureText: !_isPasswordVisible,
           style: const TextStyle(color: AppColors.textPrimaryLight),
           decoration: _inputDecoration(
+            hintText: 'Enter your password',
             prefixIcon: Icons.lock_outline,
             suffixIcon: IconButton(
               icon: Icon(
@@ -314,7 +400,7 @@ class _LoginScreenState extends State<LoginScreen> {
           width: double.infinity,
           height: AppSizes.buttonHeight,
           child: FilledButton(
-            onPressed: _signIn,
+            onPressed: _isLoading ? null : _signIn,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primaryTeal,
               foregroundColor: AppColors.darkBackground,
@@ -323,13 +409,22 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               elevation: 0,
             ),
-            child: const Text(
-              'Sign in',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.darkBackground,
+                    ),
+                  )
+                : const Text(
+                    'Sign in',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
           ),
         ),
       ],
