@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 
 import '../models/booking.dart';
@@ -29,22 +30,25 @@ class AppStore extends ChangeNotifier {
     try {
       // Listen to real-time updates for bookings collection from Firebase
       _bookingsSubscription?.cancel();
-      _bookingsSubscription =
-          _firestore.collection('bookings').snapshots().listen(
-        (snapshot) {
-          _bookings
-            ..clear()
-            ..addAll(
-              snapshot.docs.map(
-                (doc) => Booking.fromJson(Map<String, dynamic>.from(doc.data())),
-              ),
-            );
-          notifyListeners();
-        },
-        onError: (e) {
-          debugPrint('Error listening to bookings: $e');
-        },
-      );
+      _bookingsSubscription = _firestore
+          .collection('bookings')
+          .snapshots()
+          .listen(
+            (snapshot) {
+              _bookings
+                ..clear()
+                ..addAll(
+                  snapshot.docs.map(
+                    (doc) =>
+                        Booking.fromJson(Map<String, dynamic>.from(doc.data())),
+                  ),
+                );
+              notifyListeners();
+            },
+            onError: (e) {
+              debugPrint('Error listening to bookings: $e');
+            },
+          );
 
       // Listen to real-time updates for hotel settings from Firebase
       _settingsSubscription?.cancel();
@@ -53,18 +57,18 @@ class AppStore extends ChangeNotifier {
           .doc('hotel')
           .snapshots()
           .listen(
-        (doc) {
-          if (doc.exists && doc.data() != null) {
-            _settings = HotelSettings.fromJson(
-              Map<String, dynamic>.from(doc.data()!),
-            );
-            notifyListeners();
-          }
-        },
-        onError: (e) {
-          debugPrint('Error listening to settings: $e');
-        },
-      );
+            (doc) {
+              if (doc.exists && doc.data() != null) {
+                _settings = HotelSettings.fromJson(
+                  Map<String, dynamic>.from(doc.data()!),
+                );
+                notifyListeners();
+              }
+            },
+            onError: (e) {
+              debugPrint('Error listening to settings: $e');
+            },
+          );
 
       // Initial fetch to populate data before UI initialization completes
       final bookingsSnapshot = await _firestore.collection('bookings').get();
@@ -78,8 +82,10 @@ class AppStore extends ChangeNotifier {
           );
       }
 
-      final settingsDoc =
-          await _firestore.collection('settings').doc('hotel').get();
+      final settingsDoc = await _firestore
+          .collection('settings')
+          .doc('hotel')
+          .get();
       if (settingsDoc.exists && settingsDoc.data() != null) {
         _settings = HotelSettings.fromJson(
           Map<String, dynamic>.from(settingsDoc.data()!),
@@ -98,20 +104,57 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  String? get _currentUserEmail {
+    try {
+      final email = FirebaseAuth.instance.currentUser?.email?.trim();
+      return email == null || email.isEmpty ? null : email;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> saveBooking(Booking booking) async {
-    final i = _bookings.indexWhere((b) => b.id == booking.id);
-    if (i >= 0) {
-      _bookings[i] = booking;
+    final existingIndex = _bookings.indexWhere((b) => b.id == booking.id);
+    final existing = existingIndex >= 0 ? _bookings[existingIndex] : null;
+    final userEmail = _currentUserEmail;
+    BookingEdit? newEdit;
+    var bookingToSave = booking;
+
+    if (existing == null) {
+      if (booking.bookingMadeBy == null && userEmail != null) {
+        bookingToSave = booking.copyWith(bookingMadeBy: userEmail);
+      }
     } else {
-      _bookings.add(booking);
+      final editedAt = DateTime.now();
+      if (userEmail != null) {
+        newEdit = BookingEdit(editedBy: userEmail, editedAt: editedAt);
+      }
+      bookingToSave = booking.copyWith(
+        bookingMadeBy: existing.bookingMadeBy,
+        editHistory: [...existing.editHistory, ?newEdit],
+        updatedAt: editedAt,
+      );
+    }
+
+    if (existingIndex >= 0) {
+      _bookings[existingIndex] = bookingToSave;
+    } else {
+      _bookings.add(bookingToSave);
     }
     notifyListeners();
 
     try {
-      await _firestore
-          .collection('bookings')
-          .doc(booking.id)
-          .set(booking.toJson());
+      final data = bookingToSave.toJson();
+      if (newEdit != null) {
+        // Preserve audit entries if two staff members edit at the same time.
+        data['editHistory'] = FieldValue.arrayUnion([newEdit.toJson()]);
+      }
+      final document = _firestore.collection('bookings').doc(bookingToSave.id);
+      if (newEdit == null) {
+        await document.set(data);
+      } else {
+        await document.set(data, SetOptions(merge: true));
+      }
     } catch (e) {
       debugPrint('Error saving booking to Firebase: $e');
     }
@@ -145,12 +188,14 @@ class AppStore extends ChangeNotifier {
   /// Other active bookings for the same room whose times overlap.
   List<Booking> conflictsFor(Booking candidate, DateTime now) {
     return _bookings
-        .where((b) =>
-            b.id != candidate.id &&
-            !b.cancelled &&
-            b.room == candidate.room &&
-            b.statusAt(now) != BookingStatus.completed &&
-            b.overlaps(candidate))
+        .where(
+          (b) =>
+              b.id != candidate.id &&
+              !b.cancelled &&
+              b.room == candidate.room &&
+              b.statusAt(now) != BookingStatus.completed &&
+              b.overlaps(candidate),
+        )
         .toList();
   }
 }
@@ -158,7 +203,7 @@ class AppStore extends ChangeNotifier {
 /// Makes the store available to every widget below it.
 class StoreScope extends InheritedNotifier<AppStore> {
   const StoreScope({super.key, required AppStore store, required super.child})
-      : super(notifier: store);
+    : super(notifier: store);
 
   /// Use in build methods: the widget rebuilds when bookings change.
   static AppStore of(BuildContext context) =>

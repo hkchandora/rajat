@@ -20,7 +20,11 @@ Future<void> showBookingDetail(BuildContext context, String bookingId) async {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: BookingDetail(bookingId: bookingId, hostContext: context, inDialog: true),
+          child: BookingDetail(
+            bookingId: bookingId,
+            hostContext: context,
+            inDialog: true,
+          ),
         ),
       ),
     );
@@ -74,13 +78,19 @@ class BookingDetail extends StatelessWidget {
     }
 
     Widget row(String label, Widget value) {
-      final labelText = Text(label, style: TextStyle(color: c.muted, fontSize: 14));
+      final labelText = Text(
+        label,
+        style: TextStyle(color: c.muted, fontSize: 14),
+      );
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: wide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [SizedBox(width: 140, child: labelText), Expanded(child: value)],
+                children: [
+                  SizedBox(width: 140, child: labelText),
+                  Expanded(child: value),
+                ],
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,8 +99,35 @@ class BookingDetail extends StatelessWidget {
       );
     }
 
-    Text val(String s) =>
-        Text(s, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500));
+    Text val(String s) => Text(
+      s,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+    );
+
+    Widget editHistory() {
+      if (b.editHistory.isEmpty) return val('No edits recorded');
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final edit in b.editHistory.reversed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  val(edit.editedBy),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${formatDate(edit.editedAt)}, ${formatTime(edit.editedAt)}',
+                    style: TextStyle(color: c.muted, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
 
     final nights = b.nights;
     final rows = <Widget>[
@@ -100,8 +137,11 @@ class BookingDetail extends StatelessWidget {
       row('Check-out', val(formatDateTime(b.checkOut))),
       row(
         'Price',
-        val('${formatInr(b.price)}${nights > 0 ? '  for $nights night${nights > 1 ? 's' : ''}' : ''}'),
+        val(
+          '${formatInr(b.price)}${nights > 0 ? '  for $nights night${nights > 1 ? 's' : ''}' : ''}',
+        ),
       ),
+      row('Payment mode', val(b.paymentMode?.label ?? 'Not recorded')),
       row('Booking date', val(formatDate(b.bookingDate))),
       row(
         'Mobile',
@@ -116,17 +156,25 @@ class BookingDetail extends StatelessWidget {
             children: [
               Icon(Icons.call_outlined, size: 18, color: c.accent),
               const SizedBox(width: 6),
-              Text(b.mobile,
-                  style: TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600, color: c.accent)),
+              Text(
+                b.mobile,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.accent,
+                ),
+              ),
             ],
           ),
         ),
       ),
       if (b.email != null && b.email!.isNotEmpty) row('Email', val(b.email!)),
       row('Address', val(b.address)),
-      if (b.carNumber != null && b.carNumber!.isNotEmpty) row('Car number', val(b.carNumber!)),
+      if (b.carNumber != null && b.carNumber!.isNotEmpty)
+        row('Car number', val(b.carNumber!)),
       row('ID proof', val('${b.idType.label}: ${formatIdNumber(b)}')),
+      row('Booking made by', val(b.bookingMadeBy ?? 'Not recorded')),
+      row('Edit history', editHistory()),
     ];
 
     final actions = <Widget>[
@@ -206,7 +254,12 @@ class BookingDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(20, inDialog ? 18 : 0, inDialog ? 8 : 20, 12),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            inDialog ? 18 : 0,
+            inDialog ? 8 : 20,
+            12,
+          ),
           child: Row(
             children: [
               Column(
@@ -217,7 +270,11 @@ class BookingDetail extends StatelessWidget {
                   Text(
                     b.room,
                     style: const TextStyle(
-                        fontSize: 40, fontWeight: FontWeight.w800, height: 1, letterSpacing: -0.5),
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                 ],
               ),
@@ -231,7 +288,10 @@ class BookingDetail extends StatelessWidget {
                       b.mainName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     StatusBadge(status: status),
@@ -251,7 +311,10 @@ class BookingDetail extends StatelessWidget {
         Flexible(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
           ),
         ),
         const Divider(),

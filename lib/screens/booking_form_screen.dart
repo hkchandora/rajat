@@ -64,6 +64,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   late DateTime _checkIn;
   late DateTime _checkOut;
   IdType _idType = IdType.aadhaar;
+  PaymentMode? _paymentMode;
 
   final _people = TextEditingController();
   final _price = TextEditingController();
@@ -93,6 +94,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       _checkIn = b.checkIn;
       _checkOut = b.checkOut;
       _idType = b.idType;
+      _paymentMode = b.paymentMode;
       _people.text = '${b.people}';
       _peopleTouched = true;
       _price.text = b.price == b.price.roundToDouble()
@@ -119,7 +121,16 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_people, _price, _mobile, _email, _address, _car, _idNumber, ..._guests]) {
+    for (final c in [
+      _people,
+      _price,
+      _mobile,
+      _email,
+      _address,
+      _car,
+      _idNumber,
+      ..._guests,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -132,7 +143,13 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
 
   DateTime _defaultCheckoutAfter(DateTime checkIn) {
     final t = _settings.checkoutTime;
-    return DateTime(checkIn.year, checkIn.month, checkIn.day + 1, t.hour, t.minute);
+    return DateTime(
+      checkIn.year,
+      checkIn.month,
+      checkIn.day + 1,
+      t.hour,
+      t.minute,
+    );
   }
 
   int get _namedCount => _guests.where((c) => c.text.trim().isNotEmpty).length;
@@ -167,11 +184,15 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       id: _id,
       idType: _idType,
       idNumber: cleanId(_idNumber.text),
-      names: _guests.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList(),
+      names: _guests
+          .map((c) => c.text.trim())
+          .where((s) => s.isNotEmpty)
+          .toList(),
       address: _address.text.trim(),
       room: _room ?? '',
       people: int.tryParse(_people.text) ?? 0,
       price: double.tryParse(_price.text) ?? 0,
+      paymentMode: _paymentMode,
       checkIn: _checkIn,
       checkOut: _checkOut,
       mobile: cleanMobile(_mobile.text),
@@ -181,6 +202,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       cancelled: widget.booking?.cancelled ?? false,
       createdAt: widget.booking?.createdAt ?? now,
       updatedAt: now,
+      bookingMadeBy: widget.booking?.bookingMadeBy,
+      editHistory: widget.booking?.editHistory ?? const [],
     );
   }
 
@@ -215,7 +238,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     if (v == null || !mounted) return;
     setState(() {
       _checkIn = v;
-      if (!_checkOut.isAfter(_checkIn)) _checkOut = _defaultCheckoutAfter(_checkIn);
+      if (!_checkOut.isAfter(_checkIn)) {
+        _checkOut = _defaultCheckoutAfter(_checkIn);
+      }
     });
   }
 
@@ -241,7 +266,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       final ok = await confirmAction(
         context,
         title: 'Room already booked',
-        message: 'Room ${draft.room} is already booked for part of this time. Save anyway?',
+        message:
+            'Room ${draft.room} is already booked for part of this time. Save anyway?',
         confirmLabel: 'Save anyway',
       );
       if (!ok || !mounted) return;
@@ -254,7 +280,9 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
       final prebook = draft.statusAt(DateTime.now()) == BookingStatus.prebooked;
       showToast(
         messenger,
-        _isEdit ? 'Booking updated' : (prebook ? 'Pre-booking saved' : 'Booking saved'),
+        _isEdit
+            ? 'Booking updated'
+            : (prebook ? 'Pre-booking saved' : 'Booking saved'),
       );
     } catch (_) {
       if (mounted) setState(() => _saving = false);
@@ -288,12 +316,17 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(_isEdit ? 'Edit booking – Room ${widget.booking!.room}' : 'New booking'),
+        title: Text(
+          _isEdit
+              ? 'Edit booking – Room ${widget.booking!.room}'
+              : 'New booking',
+        ),
       ),
       body: Form(
         key: _formKey,
-        autovalidateMode:
-            _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
@@ -311,7 +344,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Room no *'),
                   items: [
-                    for (final r in rooms) DropdownMenuItem(value: r, child: Text(r)),
+                    for (final r in rooms)
+                      DropdownMenuItem(value: r, child: Text(r)),
                   ],
                   onChanged: (v) => setState(() => _room = v),
                   validator: (v) => v == null ? 'Choose a room.' : null,
@@ -341,20 +375,28 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                   controller: _people,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'No of people *'),
+                  decoration: const InputDecoration(
+                    labelText: 'No of people *',
+                  ),
                   onChanged: (_) => _peopleTouched = true,
                   validator: (v) {
                     final n = int.tryParse(v ?? '') ?? 0;
                     if (n < 1) return 'Enter at least 1 person.';
-                    if (n < _namedCount) return 'You’ve added $_namedCount names.';
+                    if (n < _namedCount) {
+                      return 'You’ve added $_namedCount names.';
+                    }
                     return null;
                   },
                 ),
                 TextFormField(
                   controller: _price,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,2}'),
+                    ),
                   ],
                   decoration: InputDecoration(
                     labelText: 'Price (₹) *',
@@ -362,11 +404,26 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                     helperText: nights == 0
                         ? null
                         : '$nights night${nights > 1 ? 's' : ''}'
-                            '${price != null && price > 0 ? ' · ${formatInr(price / nights)} per night' : ''}',
+                              '${price != null && price > 0 ? ' · ${formatInr(price / nights)} per night' : ''}',
                   ),
                   onChanged: (_) => setState(() {}),
-                  validator: (v) =>
-                      double.tryParse(v ?? '') == null ? 'Enter the price.' : null,
+                  validator: (v) => double.tryParse(v ?? '') == null
+                      ? 'Enter the price.'
+                      : null,
+                ),
+                DropdownButtonFormField<PaymentMode>(
+                  initialValue: _paymentMode,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Payment mode *',
+                  ),
+                  items: [
+                    for (final mode in PaymentMode.values)
+                      DropdownMenuItem(value: mode, child: Text(mode.label)),
+                  ],
+                  onChanged: (mode) => setState(() => _paymentMode = mode),
+                  validator: (mode) =>
+                      mode == null ? 'Choose a payment mode.' : null,
                 ),
               ],
             ),
@@ -408,12 +465,14 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                         controller: _guests[i],
                         textCapitalization: TextCapitalization.words,
                         decoration: InputDecoration(
-                          labelText: i == 0 ? 'Main guest name *' : 'Guest ${i + 1} name',
+                          labelText: i == 0
+                              ? 'Main guest name *'
+                              : 'Guest ${i + 1} name',
                         ),
                         validator: i == 0
                             ? (_) => _namedCount == 0
-                                ? 'Enter at least the main guest’s name.'
-                                : null
+                                  ? 'Enter at least the main guest’s name.'
+                                  : null
                             : null,
                       ),
                     ),
@@ -459,7 +518,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email', hintText: 'Optional'),
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'Optional',
+                  ),
                   validator: validateEmail,
                 ),
               ],
@@ -470,7 +532,10 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Address *', alignLabelWithHint: true),
+              decoration: const InputDecoration(
+                labelText: 'Address *',
+                alignLabelWithHint: true,
+              ),
               validator: (v) => requiredText(v, 'Enter the guest’s address.'),
             ),
             const SizedBox(height: 14),
@@ -498,9 +563,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
             TextFormField(
               controller: _idNumber,
               textCapitalization: TextCapitalization.characters,
-              keyboardType:
-                  _idType == IdType.aadhaar ? TextInputType.number : TextInputType.text,
-              decoration: InputDecoration(labelText: '${_idType.label} number *'),
+              keyboardType: _idType == IdType.aadhaar
+                  ? TextInputType.number
+                  : TextInputType.text,
+              decoration: InputDecoration(
+                labelText: '${_idType.label} number *',
+              ),
               validator: (v) => validateIdNumber(v, _idType),
             ),
           ],
@@ -547,9 +615,12 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    ),
+  );
 }
 
 class _KindNote extends StatelessWidget {
@@ -568,20 +639,22 @@ class _KindNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text.rich(
-        TextSpan(children: [
-          TextSpan(
-            text: isPrebook ? 'Pre-booking. ' : 'Checking in now. ',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: isPrebook ? c.brass : c.accent,
+        TextSpan(
+          children: [
+            TextSpan(
+              text: isPrebook ? 'Pre-booking. ' : 'Checking in now. ',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: isPrebook ? c.brass : c.accent,
+              ),
             ),
-          ),
-          TextSpan(
-            text: isPrebook
-                ? 'The room shows as reserved until the guest arrives on ${formatDateTime(checkIn)}.'
-                : 'To pre-book, set a future check-in time.',
-          ),
-        ]),
+            TextSpan(
+              text: isPrebook
+                  ? 'The room shows as reserved until the guest arrives on ${formatDateTime(checkIn)}.'
+                  : 'To pre-book, set a future check-in time.',
+            ),
+          ],
+        ),
       ),
     );
   }
