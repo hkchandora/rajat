@@ -10,15 +10,39 @@ import '../widgets/room_tile.dart';
 import 'booking_detail.dart';
 import 'booking_form_screen.dart';
 
-class RoomsScreen extends StatelessWidget {
+class RoomsScreen extends StatefulWidget {
   const RoomsScreen({super.key});
+
+  @override
+  State<RoomsScreen> createState() => _RoomsScreenState();
+}
+
+class _RoomsScreenState extends State<RoomsScreen> {
+  DateTime? _picked; // null = today (live)
+
+  Future<void> _pickDate() async {
+    final base = _picked ?? DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: base,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (d != null) setState(() => _picked = isSameDay(d, DateTime.now()) ? null : d);
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final c = HotelColors.of(context);
     final wide = isWide(context);
-    final now = DateTime.now();
+    final real = DateTime.now();
+    final isToday = _picked == null;
+    // For another date, evaluate occupancy at noon of that day.
+    final now = isToday
+        ? real
+        : DateTime(_picked!.year, _picked!.month, _picked!.day, 12);
+    final dayWord = isToday ? 'today' : formatDate(_picked!);
     final weekAhead = now.add(const Duration(days: 7));
     final active = store.bookings.where((b) => !b.cancelled).toList();
 
@@ -87,29 +111,47 @@ class RoomsScreen extends StatelessWidget {
     final total = store.settings.rooms.length;
 
     final arrivingPanel = _MovementPanel(
-      title: 'Arriving today',
+      title: isToday ? 'Arriving today' : 'Arriving $dayWord',
       bookings: arrivals,
       timeOf: (b) => b.checkIn,
-      emptyText: 'No arrivals today.',
+      emptyText: 'No arrivals $dayWord.',
     );
     final leavingPanel = _MovementPanel(
-      title: 'Leaving today',
+      title: isToday ? 'Leaving today' : 'Leaving $dayWord',
       bookings: departures,
       timeOf: (b) => b.checkOut,
-      emptyText: 'No check-outs today.',
+      emptyText: 'No check-outs $dayWord.',
     );
 
     return PageFrame(
       children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.calendar_today, size: 16),
+              label: Text(isToday ? 'Today' : formatDate(_picked!)),
+            ),
+            if (!isToday)
+              TextButton(
+                onPressed: () => setState(() => _picked = null),
+                child: const Text('Back to today'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
         ResponsiveGrid(
           minItemWidth: 150,
           maxColumns: 4,
           gap: 10,
           children: [
             _Stat(value: occupied, label: 'Rooms occupied'),
-            _Stat(value: total - occupied, label: 'Rooms free now'),
-            _Stat(value: arrivals.length, label: 'Arriving today'),
-            _Stat(value: departures.length, label: 'Leaving today'),
+            _Stat(value: total - occupied, label: isToday ? 'Rooms free now' : 'Rooms free'),
+            _Stat(value: arrivals.length, label: isToday ? 'Arriving today' : 'Arriving'),
+            _Stat(value: departures.length, label: isToday ? 'Leaving today' : 'Leaving'),
           ],
         ),
         const SizedBox(height: 26),
@@ -118,8 +160,8 @@ class RoomsScreen extends StatelessWidget {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text(
-              'Rooms right now',
+            Text(
+              isToday ? 'Rooms right now' : 'Rooms on $dayWord',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
             _LegendDot(color: c.accent, label: 'Guest staying'),
